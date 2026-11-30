@@ -1,4 +1,5 @@
 import type { EntryData, JsonSchema } from './api'
+import { SKU_FIELD, SKU_HINT } from './lib/skus'
 
 /**
  * How a schema property is edited:
@@ -79,7 +80,8 @@ function kindFor(name: string, schema: JsonSchema, value: unknown): FieldKind {
   return 'json'
 }
 
-function hintFor(schema: JsonSchema, kind: FieldKind): string | undefined {
+function hintFor(name: string, schema: JsonSchema, kind: FieldKind): string | undefined {
+  if (name === SKU_FIELD) return SKU_HINT
   if (kind === 'images' || kind === 'captionedImages') return undefined
   if (kind === 'lines') return 'One per line'
   if (kind === 'json') return 'JSON'
@@ -101,7 +103,7 @@ export function fieldsFor(schema: JsonSchema, data: EntryData): Field[] {
   const required = new Set(schema.required ?? [])
   return Object.entries(schema.properties ?? {}).map(([name, prop]) => {
     const kind = kindFor(name, prop, data[name])
-    const hint = hintFor(prop, kind)
+    const hint = hintFor(name, prop, kind)
     return {
       name,
       label: humanize(name),

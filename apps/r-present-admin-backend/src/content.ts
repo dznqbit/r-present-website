@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv'
 import addFormatsModule from 'ajv-formats'
 import { config } from './config.js'
+import { SKU_FIELD, SKU_RULE, isValidSku, skuOf } from './lib/skus.js'
 
 // ajv-formats ships CJS; under NodeNext its default export is the module object.
 const addFormats = addFormatsModule as unknown as typeof addFormatsModule.default
@@ -21,8 +22,6 @@ export type FieldError = { field: string; message: string }
 const contentDir = () => path.join(config.siteDir, 'src', 'content')
 const schemaDir = () => path.join(config.siteDir, '.astro', 'collections')
 
-// Entry ids become filenames, so keep them boring.
-const ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i
 
 export class NotFoundError extends Error {}
 export class ValidationError extends Error {
@@ -78,38 +77,22 @@ function getCollection(name: string): Collection {
   return c
 }
 
+/** Path of an entry's file. Ids are skus, which also keeps paths safe. */
 function entryPath(collection: string, id: string, field = 'id'): string {
-  if (!ID_PATTERN.test(id)) {
-    const message =
-      field === 'id' ? 'Invalid id' : 'can only use letters, numbers, dashes and underscores'
-    throw new ValidationError([{ field, message }])
+  if (!isValidSku(id)) {
+    throw new ValidationError([{ field, message: field === 'id' ? 'Invalid id' : SKU_RULE }])
   }
   return path.join(contentDir(), collection, `${id}.json`)
 }
 
-/**
- * Collections whose filename is one of their own fields. Projects link to
- * products by filename, so a product's file must always be named by its sku:
- * changing the sku renames the file (and fixes up the links to it).
- */
-const ID_FIELDS: Record<string, string> = { products: 'sku' }
-
-/** Fields in other collections that hold entry ids of a collection. */
+/** Fields in other collections that hold entry ids (skus) of a collection. */
 const REFERENCES: Record<string, { collection: string; field: string }[]> = {
   products: [{ collection: 'projects', field: 'products' }],
 }
 
-/** The id an entry's data says it should live under, if its collection is keyed by a field. */
-function idFromData(collection: string, data: Record<string, unknown>): string | undefined {
-  const field = ID_FIELDS[collection]
-  if (!field) return undefined
-  const value = data[field]
-  return typeof value === 'string' ? value : undefined
-}
-
 /**
  * Collections whose entries each back a hand-built site page (pages/about.json
- * → /about). They can be edited, but not created or deleted.
+ * → /about). They can be edited, but not created, deleted or renamed.
  */
 const FIXED_COLLECTIONS = new Set(['pages'])
 
@@ -119,19 +102,31 @@ function assertNotFixed(collection: string, action: string): void {
   }
 }
 
+/** Entries of these collections are named by their sku. */
+const keyedBySku = (c: Collection) => hasProperty(c.schema, SKU_FIELD)
+
+/**
+ * Fields the server owns: createdAt is stamped on create, and a fixed page's
+ * sku is the id its site page loads it by. Edits never change them.
+ */
+function writeOnceFor(c: Collection): string[] {
+  const keys = ['createdAt', ...(FIXED_COLLECTIONS.has(c.name) ? [SKU_FIELD] : [])]
+  return keys.filter((k) => hasProperty(c.schema, k))
+}
+
 export function listCollections(): {
   name: string
   schema: JsonSchema
   writeOnce: string[]
   fixed: boolean
 }[] {
-  return [...collections.values()].map(({ name, schema }) => ({
-    name,
-    schema,
+  return [...collections.values()].map((c) => ({
+    name: c.name,
+    schema: c.schema,
     // Tells the admin which fields to keep out of the form.
-    writeOnce: WRITE_ONCE.filter((k) => hasProperty(schema, k)),
+    writeOnce: writeOnceFor(c),
     // Tells the admin to hide New and Delete.
-    fixed: FIXED_COLLECTIONS.has(name),
+    fixed: FIXED_COLLECTIONS.has(c.name),
   }))
 }
 
@@ -147,6 +142,19 @@ export async function listEntries(collection: string): Promise<Entry[]> {
   )
 }
 
+/** Friendlier than the schema's "must match pattern"; runs before validate(). */
+function checkSku(c: Collection, data: Record<string, unknown>): void {
+  if (!keyedBySku(c)) return
+  const sku = skuOf(data)
+  if (sku === undefined || sku === '') {
+    throw new ValidationError([{ field: SKU_FIELD, message: 'is required' }])
+  }
+  if (!isValidSku(sku)) throw new ValidationError([{ field: SKU_FIELD, message: SKU_RULE }])
+}
+
+const skuTaken = () =>
+  new ValidationError([{ field: SKU_FIELD, message: 'is already used by another entry' }])
+
 export async function saveEntry(
   collection: string,
   id: string,
@@ -159,22 +167,20 @@ export async function saveEntry(
   const existing = JSON.parse(await fs.readFile(file, 'utf8')) as Record<string, unknown>
   const merged = { ...data }
   // Write-once fields always keep what's on disk, whatever the client sent.
-  for (const key of WRITE_ONCE) {
+  for (const key of writeOnceFor(c)) {
     if (key in existing) merged[key] = existing[key]
     else delete merged[key]
   }
+  checkSku(c, merged)
   validate(c, merged)
   const ordered = orderKeys(merged, Object.keys(existing), c.schema)
 
-  const newId = idFromData(collection, merged)
+  const newId = keyedBySku(c) ? skuOf(merged) : undefined
   if (newId === undefined || newId === id) return writeEntry(id, file, ordered)
 
-  // The key field changed, so the file moves with it.
-  const field = ID_FIELDS[collection]!
-  const newFile = entryPath(collection, newId, field)
-  if (existsSync(newFile)) {
-    throw new ValidationError([{ field, message: 'is already used by another entry' }])
-  }
+  // The sku changed, so the file moves with it.
+  const newFile = entryPath(collection, newId, SKU_FIELD)
+  if (existsSync(newFile)) throw skuTaken()
   // New file first, then links, then the old file: a crash part-way leaves a
   // duplicate to clean up, never a dangling link.
   await writeEntry(newId, newFile, ordered)
@@ -207,14 +213,14 @@ export async function createEntry(
 ): Promise<Entry> {
   const c = getCollection(collection)
   assertNotFixed(collection, 'added')
-  // Keyed collections (products) are named by their key field, whatever id was sent.
-  const keyField = ID_FIELDS[collection]
-  const keyed = idFromData(collection, data)
-  if (keyField && keyed !== undefined) id = keyed
-  const file = entryPath(collection, id, keyField && keyed !== undefined ? keyField : 'id')
+  checkSku(c, data)
+  // Entries are named by their sku, whatever id the client sent.
+  const sku = keyedBySku(c) ? skuOf(data) : undefined
+  if (sku !== undefined) id = sku
+  const file = entryPath(collection, id)
   if (existsSync(file)) {
-    throw keyField && keyed !== undefined
-      ? new ValidationError([{ field: keyField, message: 'is already used by another entry' }])
+    throw sku !== undefined
+      ? skuTaken()
       : new ValidationError([{ field: 'id', message: "Something with this name already exists. Try a different name." }])
   }
 
@@ -224,9 +230,6 @@ export async function createEntry(
   validate(c, stamped)
   return writeEntry(id, file, orderKeys(stamped, [], c.schema))
 }
-
-/** Fields set once by the server on create and never changed by edits. */
-const WRITE_ONCE = ['createdAt'] as const
 
 function hasProperty(schema: JsonSchema, key: string): boolean {
   return key in ((schema.properties as Record<string, unknown> | undefined) ?? {})

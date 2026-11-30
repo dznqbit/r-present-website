@@ -20,7 +20,7 @@ export type EntryData = Record<string, unknown>
 export type Entry = {
   id: string
   data: EntryData
-  /** Set by a save that renamed the entry (a product whose sku changed). */
+  /** Set by a save that renamed the entry (its sku changed). */
   renamedFrom?: string
 }
 export type FieldError = { field: string; message: string }

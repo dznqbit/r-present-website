@@ -66,8 +66,13 @@ function App() {
     action()
   }
 
+  const reloadAll = useCallback(
+    () => loadEntries(collections.map((c) => c.name)),
+    [collections, loadEntries],
+  )
+
   const onSaved = useCallback(
-    (saved: Entry, created: boolean) => {
+    (saved: Entry, created: boolean, previousId?: string) => {
       if (!active) return
       setEntriesBy((prev) => {
         const es = prev[active] ?? []
@@ -75,16 +80,18 @@ function App() {
           ...prev,
           [active]: created
             ? [...es, saved].sort((a, b) => a.id.localeCompare(b.id))
-            : es.map((e) => (e.id === saved.id ? saved : e)),
+            : previousId
+              ? [...es.filter((e) => e.id !== previousId), saved].sort((a, b) => a.id.localeCompare(b.id))
+              : es.map((e) => (e.id === saved.id ? saved : e)),
         }
       })
-      if (created) {
-        setCreating(false)
-        setSelectedId(saved.id)
-      }
+      if (created) setCreating(false)
+      if (created || previousId) setSelectedId(saved.id)
+      // A rename also rewrote links in other collections (projects → products).
+      if (previousId) reloadAll()
       setContentVersion((v) => v + 1)
     },
-    [active],
+    [active, reloadAll],
   )
 
   const onDeleted = useCallback(
@@ -95,11 +102,6 @@ function App() {
       setContentVersion((v) => v + 1)
     },
     [active],
-  )
-
-  const reloadAll = useCallback(
-    () => loadEntries(collections.map((c) => c.name)),
-    [collections, loadEntries],
   )
 
   const onPublishFinished = useCallback(() => {

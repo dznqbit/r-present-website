@@ -62,7 +62,9 @@ Admin backend (from `apps/r-present-admin-backend`): `npm run dev` at `localhost
 
 ### Content Collections
 
-Located in `src/content/` with type-safe schemas defined in `src/content/config.ts`:
+Located in `src/content/` with type-safe schemas defined in `src/content/config.ts`.
+
+Every entry has a `sku` (lowercase letters, numbers and dashes) and its file is named `<sku>.json`, so the sku is also its id in URLs and references. The admin keeps the two in step: changing a sku renames the file and updates links to it (projects → products). Sku rules live in each admin app's `src/lib/skus.ts`. A page's sku can't be changed, since its site page loads it by that id.
 
 **Products Collection** (`src/content/products/`)
 
@@ -73,7 +75,7 @@ Located in `src/content/` with type-safe schemas defined in `src/content/config.
 **Markets Collection** (`src/content/markets/`)
 
 - Each market is a JSON file
-- Schema: name, date, location, address (optional), url (optional)
+- Schema: sku, name, date, location, address (optional), url (optional)
 
 ### Pages Structure
 

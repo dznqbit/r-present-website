@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, api, type Entry, type EntryData, type JsonSchema } from './api'
 import { fieldsFor, fromDraft, toDraft, type Draft, type Field } from './fields'
 import { ImageGallery } from './ImageGallery'
+import { SKU_FIELD, SKU_RULE, isValidSku, toSku } from './lib/skus'
 
 type Props = {
   collection: string
@@ -12,7 +13,8 @@ type Props = {
   fixed: boolean
   /** null = creating a new entry. */
   entry: Entry | null
-  onSaved: (entry: Entry, created: boolean) => void
+  /** previousId is set when the save renamed the entry (e.g. a product's sku changed). */
+  onSaved: (entry: Entry, created: boolean, previousId?: string) => void
   onDeleted: (id: string) => void
   onDirtyChange: (dirty: boolean) => void
 }
@@ -22,15 +24,6 @@ type Status =
   | { kind: 'saving' }
   | { kind: 'saved' }
   | { kind: 'error'; message: string }
-
-/** "Columbia City Market!" → "columbia-city-market" (also what the backend accepts as an id). */
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
 
 /** Sensible starting values for a brand-new entry. */
 function defaultsFor(schema: JsonSchema): EntryData {
@@ -62,10 +55,10 @@ export function EntryEditor({
   const nameField = fields.find((f) => f.name === 'name')
   // Name always comes first; the rest keep schema order.
   const orderedFields = nameField ? [nameField, ...fields.filter((f) => f !== nameField)] : fields
-  const hasSku = fields.some((f) => f.name === 'sku')
+  const hasSku = fields.some((f) => f.name === SKU_FIELD)
 
   const [draft, setDraft] = useState<Draft>(initial)
-  // For new products the sku follows the name until she types in it herself.
+  // For new entries the sku follows the name until she types in it herself.
   const [skuTouched, setSkuTouched] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
@@ -86,8 +79,11 @@ export function EntryEditor({
   const anyUploading = Object.values(uploading).some(Boolean)
 
   const name = typeof draft.name === 'string' ? draft.name : ''
-  // The file name is plumbing she never sees: new entries get it from the name.
-  const id = entry?.id ?? slugify(name)
+  // The file name is the sku (the backend renames the file when it changes);
+  // without a sku field, new entries get it from the name.
+  const rawSku = draft[SKU_FIELD]
+  const sku = typeof rawSku === 'string' ? rawSku : ''
+  const id = entry?.id ?? (hasSku ? sku : toSku(name))
   const dirty = creating || JSON.stringify(draft) !== JSON.stringify(initial)
 
   const clearError = (field: string) =>
@@ -99,10 +95,10 @@ export function EntryEditor({
 
   const update = (field: string, value: string | boolean) => {
     clearError(field)
-    if (field === 'sku') setSkuTouched(true)
+    if (field === SKU_FIELD) setSkuTouched(true)
     let next = { ...draft, [field]: value }
     if (creating && field === 'name' && hasSku && !skuTouched && typeof value === 'string') {
-      next = { ...next, sku: slugify(value) }
+      next = { ...next, [SKU_FIELD]: toSku(value) }
     }
     setDraft(next)
     setStatus({ kind: 'idle' })
@@ -127,7 +123,8 @@ export function EntryEditor({
     e.preventDefault()
     const result = fromDraft(fields, draft, entry?.data ?? {})
     const clientErrors = 'errors' in result ? { ...result.errors } : {}
-    if (creating && name.trim() && !id) clientErrors.name = 'needs at least one letter or number'
+    if (creating && !hasSku && name.trim() && !id) clientErrors.name = 'needs at least one letter or number'
+    if (hasSku && sku && !isValidSku(sku)) clientErrors[SKU_FIELD] = SKU_RULE
     if ('errors' in result || Object.keys(clientErrors).length > 0) {
       setErrors(clientErrors)
       setStatus({ kind: 'error', message: 'Fix the highlighted fields.' })
@@ -142,7 +139,7 @@ export function EntryEditor({
         : await api.save(collection, id, result.data)
       setStatus({ kind: 'saved' })
       onDirtyChange(false)
-      onSaved(saved, creating)
+      onSaved(saved, creating, saved.renamedFrom)
     } catch (err) {
       if (err instanceof ApiError && err.errors.length > 0) {
         setErrors(toFieldErrors(err.errors))

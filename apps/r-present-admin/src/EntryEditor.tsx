@@ -12,7 +12,8 @@ type Props = {
   fixed: boolean
   /** null = creating a new entry. */
   entry: Entry | null
-  onSaved: (entry: Entry, created: boolean) => void
+  /** previousId is set when the save renamed the entry (e.g. a product's sku changed). */
+  onSaved: (entry: Entry, created: boolean, previousId?: string) => void
   onDeleted: (id: string) => void
   onDirtyChange: (dirty: boolean) => void
 }
@@ -86,8 +87,10 @@ export function EntryEditor({
   const anyUploading = Object.values(uploading).some(Boolean)
 
   const name = typeof draft.name === 'string' ? draft.name : ''
-  // The file name is plumbing she never sees: new entries get it from the name.
-  const id = entry?.id ?? slugify(name)
+  // The file name is plumbing she never sees: new entries get it from the name
+  // (products from the sku, which the backend also renames the file to follow).
+  const sku = typeof draft.sku === 'string' ? draft.sku : ''
+  const id = entry?.id ?? (hasSku ? sku : slugify(name))
   const dirty = creating || JSON.stringify(draft) !== JSON.stringify(initial)
 
   const clearError = (field: string) =>
@@ -127,7 +130,7 @@ export function EntryEditor({
     e.preventDefault()
     const result = fromDraft(fields, draft, entry?.data ?? {})
     const clientErrors = 'errors' in result ? { ...result.errors } : {}
-    if (creating && name.trim() && !id) clientErrors.name = 'needs at least one letter or number'
+    if (creating && !hasSku && name.trim() && !id) clientErrors.name = 'needs at least one letter or number'
     if ('errors' in result || Object.keys(clientErrors).length > 0) {
       setErrors(clientErrors)
       setStatus({ kind: 'error', message: 'Fix the highlighted fields.' })
@@ -142,7 +145,7 @@ export function EntryEditor({
         : await api.save(collection, id, result.data)
       setStatus({ kind: 'saved' })
       onDirtyChange(false)
-      onSaved(saved, creating)
+      onSaved(saved, creating, saved.renamedFrom)
     } catch (err) {
       if (err instanceof ApiError && err.errors.length > 0) {
         setErrors(toFieldErrors(err.errors))

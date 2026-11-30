@@ -15,7 +15,7 @@ const addFormats = addFormatsModule as unknown as typeof addFormatsModule.defaul
 const run = promisify(execFile)
 
 export type JsonSchema = Record<string, unknown>
-export type Entry = { id: string; data: Record<string, unknown> }
+export type Entry = { id: string; data: Record<string, unknown>; renamedFrom?: string }
 export type FieldError = { field: string; message: string }
 
 const contentDir = () => path.join(config.siteDir, 'src', 'content')
@@ -78,9 +78,33 @@ function getCollection(name: string): Collection {
   return c
 }
 
-function entryPath(collection: string, id: string): string {
-  if (!ID_PATTERN.test(id)) throw new ValidationError([{ field: 'id', message: 'Invalid id' }])
+function entryPath(collection: string, id: string, field = 'id'): string {
+  if (!ID_PATTERN.test(id)) {
+    const message =
+      field === 'id' ? 'Invalid id' : 'can only use letters, numbers, dashes and underscores'
+    throw new ValidationError([{ field, message }])
+  }
   return path.join(contentDir(), collection, `${id}.json`)
+}
+
+/**
+ * Collections whose filename is one of their own fields. Projects link to
+ * products by filename, so a product's file must always be named by its sku:
+ * changing the sku renames the file (and fixes up the links to it).
+ */
+const ID_FIELDS: Record<string, string> = { products: 'sku' }
+
+/** Fields in other collections that hold entry ids of a collection. */
+const REFERENCES: Record<string, { collection: string; field: string }[]> = {
+  products: [{ collection: 'projects', field: 'products' }],
+}
+
+/** The id an entry's data says it should live under, if its collection is keyed by a field. */
+function idFromData(collection: string, data: Record<string, unknown>): string | undefined {
+  const field = ID_FIELDS[collection]
+  if (!field) return undefined
+  const value = data[field]
+  return typeof value === 'string' ? value : undefined
 }
 
 /**
@@ -140,7 +164,40 @@ export async function saveEntry(
     else delete merged[key]
   }
   validate(c, merged)
-  return writeEntry(id, file, orderKeys(merged, Object.keys(existing), c.schema))
+  const ordered = orderKeys(merged, Object.keys(existing), c.schema)
+
+  const newId = idFromData(collection, merged)
+  if (newId === undefined || newId === id) return writeEntry(id, file, ordered)
+
+  // The key field changed, so the file moves with it.
+  const field = ID_FIELDS[collection]!
+  const newFile = entryPath(collection, newId, field)
+  if (existsSync(newFile)) {
+    throw new ValidationError([{ field, message: 'is already used by another entry' }])
+  }
+  // New file first, then links, then the old file: a crash part-way leaves a
+  // duplicate to clean up, never a dangling link.
+  await writeEntry(newId, newFile, ordered)
+  await renameReferences(collection, id, newId)
+  await fs.rm(file)
+  return { id: newId, data: ordered, renamedFrom: id }
+}
+
+/** Point every link to collection/oldId at newId instead. */
+async function renameReferences(collection: string, oldId: string, newId: string): Promise<void> {
+  for (const ref of REFERENCES[collection] ?? []) {
+    if (!collections.has(ref.collection)) continue
+    const dir = path.join(contentDir(), ref.collection)
+    for (const entry of await listEntries(ref.collection)) {
+      const value = entry.data[ref.field]
+      let next: unknown
+      if (value === oldId) next = newId
+      else if (Array.isArray(value) && value.includes(oldId)) {
+        next = value.map((v) => (v === oldId ? newId : v))
+      } else continue
+      await writeEntry(entry.id, path.join(dir, `${entry.id}.json`), { ...entry.data, [ref.field]: next })
+    }
+  }
 }
 
 export async function createEntry(
@@ -150,9 +207,15 @@ export async function createEntry(
 ): Promise<Entry> {
   const c = getCollection(collection)
   assertNotFixed(collection, 'added')
-  const file = entryPath(collection, id)
+  // Keyed collections (products) are named by their key field, whatever id was sent.
+  const keyField = ID_FIELDS[collection]
+  const keyed = idFromData(collection, data)
+  if (keyField && keyed !== undefined) id = keyed
+  const file = entryPath(collection, id, keyField && keyed !== undefined ? keyField : 'id')
   if (existsSync(file)) {
-    throw new ValidationError([{ field: 'id', message: "Something with this name already exists. Try a different name." }])
+    throw keyField && keyed !== undefined
+      ? new ValidationError([{ field: keyField, message: 'is already used by another entry' }])
+      : new ValidationError([{ field: 'id', message: "Something with this name already exists. Try a different name." }])
   }
 
   const stamped = { ...data }

@@ -17,7 +17,12 @@ export type Collection = {
   fixed: boolean
 }
 export type EntryData = Record<string, unknown>
-export type Entry = { id: string; data: EntryData }
+export type Entry = {
+  id: string
+  data: EntryData
+  /** Set by a save that renamed the entry (a product whose sku changed). */
+  renamedFrom?: string
+}
 export type FieldError = { field: string; message: string }
 
 export type PreviewStatus = {

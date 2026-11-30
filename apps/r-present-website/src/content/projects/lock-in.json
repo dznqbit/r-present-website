@@ -5,5 +5,12 @@
   "date": "2026-11-07",
   "description": "Are the boundaries real things?",
   "images": [],
-  "products": ["lock-in-002", "lock-in007"]
+  "products": [
+    "lock-in-001",
+    "lock-in-002",
+    "lock-in-004",
+    "lock-in-005",
+    "lock-in007"
+  ],
+  "location": "R. Present Studio, Seattle"
 }

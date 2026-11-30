@@ -5,5 +5,6 @@
   "date": "2025-01-01",
   "description": "Measurements are correct, asymmetric can be distinct.\n",
   "images": [],
-  "products": ["asymmetry-002", "asymmetry-003"]
+  "products": ["asymmetry-002", "asymmetry-003"],
+  "location": "R. Present Studio, Seattle"
 }

@@ -1,0 +1,17 @@
+{
+  "sku": "shaped-005",
+  "createdAt": "2026-11-30T10:00:31.218Z",
+  "name": "Shaped 005",
+  "category": "Rings",
+  "description": "Shaped into the fire. \nFine silver 999\nWax-carved, molded, sand-cast in my backyard, and polished at my studio. ",
+  "available": true,
+  "published": true,
+  "images": [
+    "https://images.r-present.com/products/AdJqjnIm/GGwCl0.jpg",
+    "https://images.r-present.com/products/s2YwBRHh/BfLyLh.jpg",
+    "https://images.r-present.com/products/BsIYOc1k/GLT9yi.jpg",
+    "https://images.r-present.com/products/fy9Hc48Q/sGakuQ.jpg"
+  ],
+  "price": 250,
+  "buyLinkUrl": "https://square.link/u/uDed46I7"
+}

@@ -1,7 +1,9 @@
 {
+  "sku": "withpearls",
   "name": "WithPearls",
   "index": 2,
   "date": "2025-10-06",
   "description": "Just because.",
-  "images": []
+  "images": [],
+  "products": ["w-pearls-000", "w-pearls-001"]
 }

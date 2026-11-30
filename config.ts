@@ -1,9 +1,15 @@
 import { defineCollection, reference, z } from "astro:content";
 
+// Every entry's file is named by its sku (the admin keeps the two in step), so
+// the sku is also its id: what URLs and references use.
+const sku = z
+  .string()
+  .regex(/^[a-z0-9-]+$/, "lowercase letters, numbers and dashes only");
+
 const products = defineCollection({
   type: "data",
   schema: z.object({
-    sku: z.string(),
+    sku,
     createdAt: z.coerce.date(),
     name: z.string(),
     category: z.string(),
@@ -21,6 +27,7 @@ const products = defineCollection({
 const markets = defineCollection({
   type: "data",
   schema: z.object({
+    sku,
     name: z.string(),
     date: z.coerce.date(),
     timeDescription: z.string(),
@@ -33,6 +40,7 @@ const markets = defineCollection({
 const projects = defineCollection({
   type: "data",
   schema: z.object({
+    sku,
     name: z.string(),
     // Display order on the home page: lower numbers come first.
     index: z.number().int(),
@@ -54,6 +62,7 @@ const projects = defineCollection({
 const pages = defineCollection({
   type: "data",
   schema: z.object({
+    sku,
     name: z.string(),
     // Markdown.
     body: z.string(),

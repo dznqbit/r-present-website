@@ -3,8 +3,13 @@
   "name": "Shaped",
   "index": 7,
   "date": "2026-09-06",
-  "description": "Can it be broken inside? - see it.",
-  "images": [],
+  "description": "Can the fire break inside? - ",
+  "images": [
+    {
+      "url": "https://images.r-present.com/projects/qkuBWjqY/ijk20L.jpg",
+      "description": ""
+    }
+  ],
   "products": ["shaped-004", "shaped-002", "shaped-005"],
   "location": "R. Present Studio, Seattle"
 }

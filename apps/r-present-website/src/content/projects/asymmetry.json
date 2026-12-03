@@ -4,7 +4,12 @@
   "index": 3,
   "date": "2025-01-01",
   "description": "Measurements are correct, asymmetric can be distinct.\n",
-  "images": [],
+  "images": [
+    {
+      "url": "https://images.r-present.com/projects/D8iFJ9jl/9wuyjp.jpg",
+      "description": ""
+    }
+  ],
   "products": ["asymmetry-002", "asymmetry-003"],
   "location": "R. Present Studio, Seattle"
 }

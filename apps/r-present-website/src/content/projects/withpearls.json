@@ -4,7 +4,12 @@
   "index": 2,
   "date": "2025-10-06",
   "description": "Just because.",
-  "images": [],
+  "images": [
+    {
+      "url": "https://images.r-present.com/projects/Rgoo9GBX/etTPEq.jpg",
+      "description": ""
+    }
+  ],
   "products": ["w-pearls-001", "w-pearls-metal-001"],
   "location": "R. Present Studio, Seattle"
 }

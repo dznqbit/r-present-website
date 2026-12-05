@@ -6,7 +6,13 @@ on:
     paths:
       - "apps/r-present-website/**"
       - ".github/workflows/deploy.yml"
+  # Also run by the content branch's own workflow whenever content is published.
   workflow_dispatch:
+
+# One deploy at a time; a newer run waits rather than cancelling one mid-deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -22,6 +28,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Content lives on its own branch; put it where content.config.ts looks.
+      - name: Checkout content
+        uses: actions/checkout@v4
+        with:
+          ref: content
+          path: apps/r-present-website/content
 
       - name: Setup Node
         uses: actions/setup-node@v4

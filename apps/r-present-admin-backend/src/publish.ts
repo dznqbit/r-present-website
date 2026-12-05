@@ -83,7 +83,7 @@ export class PublishError extends Error {
 
 async function publish(): Promise<void> {
   try {
-    // 1. Get the latest published state from GitHub, and bring down any content
+    // 1. Get the latest content branch from GitHub, and bring down anything
     //    edited there so publishing never undoes someone else's change.
     step = 'Checking GitHub for updates'
     const before = await revParse(publishedRef())
@@ -104,8 +104,8 @@ async function publish(): Promise<void> {
     step = 'Building the site'
     await ensureFreshBuild()
 
-    // 4. Commit just the content directory on top of the latest main, without
-    //    touching whatever branch this checkout happens to be on.
+    // 4. Commit the entries on top of the latest content branch, without
+    //    touching the worktree's own branch or index.
     step = 'Saving to GitHub'
     const sha = await commitContent(latest, pending)
     await push(sha)
@@ -134,10 +134,10 @@ async function publish(): Promise<void> {
   }
 }
 
-/** Fetch GitHub's main into a side ref (not the published ref) and return its sha. */
+/** Fetch GitHub's content branch into a side ref (not the published ref) and return its sha. */
 async function fetchLatest(): Promise<string> {
   const { remote, branch } = config.publish
-  const incoming = 'refs/r-present-admin/incoming'
+  const incoming = 'refs/r-present-admin/incoming-content'
   try {
     await git(['fetch', '--quiet', remote, `+refs/heads/${branch}:${incoming}`])
   } catch (err) {
@@ -180,7 +180,7 @@ async function syncRemoteContent(
   }
 
   for (const { path: rel, change } of toSync) {
-    const file = path.join(config.siteDir, rel)
+    const file = path.join(config.contentDir, rel)
     if (change === 'deleted') {
       await fs.rm(file, { force: true })
     } else {
@@ -199,7 +199,7 @@ async function refuseLocalPhotos(pending: PathChange[]): Promise<void> {
   const offenders: string[] = []
   for (const { path: rel, change } of pending) {
     if (change === 'deleted') continue
-    const text = await fs.readFile(path.join(config.siteDir, rel), 'utf8')
+    const text = await fs.readFile(path.join(config.contentDir, rel), 'utf8')
     if (text.includes(local)) offenders.push(rel)
   }
   if (offenders.length > 0) {
@@ -211,8 +211,8 @@ async function refuseLocalPhotos(pending: PathChange[]): Promise<void> {
 }
 
 /**
- * Throw away every unpublished content edit: make src/content match GitHub's
- * main exactly. Edited entries go back to their live version, new entries are
+ * Throw away every unpublished content edit: make the entries match GitHub's
+ * content branch exactly. Edited entries go back to their live version, new entries are
  * deleted, deleted ones come back. Uploaded photos are left in S3.
  *
  * Only the working tree is touched (never the checkout's index or branch), so
@@ -223,11 +223,11 @@ export async function discardChanges(): Promise<{ discarded: PathChange[] }> {
   discarding = true
   try {
     const latest = await fetchLatest()
-    // Diffing against the latest main covers both her drafts and anything
+    // Diffing against the latest content branch covers both her drafts and anything
     // edited on GitHub that hasn't been pulled down yet.
     const discarded = await workingChangesAgainst(latest)
     for (const { path: rel, change } of discarded) {
-      const file = path.join(config.siteDir, rel)
+      const file = path.join(config.contentDir, rel)
       if (change === 'added') {
         await fs.rm(file, { force: true })
       } else {
@@ -251,7 +251,7 @@ export async function discardChanges(): Promise<{ discarded: PathChange[] }> {
 
 async function commitContent(parent: string, pending: PathChange[]): Promise<string> {
   // A throwaway index lets us build the commit's tree from `parent` plus the
-  // working tree's content dir, without disturbing the checkout's real index.
+  // worktree's entries, without disturbing the worktree's real index.
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'r-present-publish-'))
   const env = {
     GIT_INDEX_FILE: path.join(tmp, 'index'),
@@ -273,7 +273,7 @@ async function commitContent(parent: string, pending: PathChange[]): Promise<str
 function commitMessage(pending: PathChange[]): string {
   const names = pending.map((c) => ({
     ...c,
-    name: c.path.replace(/^src\/content\//, '').replace(/\.json$/, ''),
+    name: c.path.replace(/\.json$/, ''),
   }))
   const only = names[0]
   const title =
@@ -285,7 +285,7 @@ function commitMessage(pending: PathChange[]): string {
 async function push(sha: string): Promise<void> {
   const { remote, branch } = config.publish
   try {
-    // No force: if main moved since our fetch, the push is rejected and she can retry.
+    // No force: if the branch moved since our fetch, the push is rejected and she can retry.
     await git(['push', '--quiet', remote, `${sha}:refs/heads/${branch}`])
   } catch (err) {
     const stderr = stderrOf(err)

@@ -23,7 +23,7 @@ This is a monorepo. Each app is independent (own `package.json` and lockfile, no
 
 - `apps/r-present-website` - Public Astro site, deployed to GitHub Pages. **Most of this file is about this app; the paths below are relative to it.**
 - `apps/r-present-admin` - Local admin SPA (Vite + React + TS) for editing site content.
-- `apps/r-present-admin-backend` - Node API (Hono) that edits the site's `src/content/`, builds previews, and publishes by committing and pushing to `main`.
+- `apps/r-present-admin-backend` - Node API (Hono) that edits the site's content, builds previews, and publishes by committing and pushing to the `content` branch.
 - `devops/` - Deployment config for the admin stack. nginx on the Pi is shared with another project; read `/etc/nginx/README.md` there before changing nginx, and keep it updated. The Raspberry Pi 3 is at 192.168.0.15, reachable as `ssh pi-hole` and https://admin.r-present.com (also runs Pi-hole + nginx; ~900MB RAM, so avoid long-running heavy processes).
 
 ## Project Overview
@@ -62,17 +62,17 @@ Admin backend (from `apps/r-present-admin-backend`): `npm run dev` at `localhost
 
 ### Content Collections
 
-Located in `src/content/` with type-safe schemas defined in `src/content/config.ts`.
+Content lives on the repo's **`content` branch** (an orphan branch holding only `products/`, `markets/`, `projects/`, `pages/`), not on `main`. It's checked out as a git worktree at `apps/r-present-website/content/` (gitignored; create it with `npm run content:setup`). Type-safe schemas and glob loaders are in `src/content.config.ts` on `main`. Pushing to `content` runs that branch's tiny workflow, which dispatches main's deploy workflow; the deploy checks out both branches.
 
 Every entry has a `sku` (lowercase letters, numbers and dashes) and its file is named `<sku>.json`, so the sku is also its id in URLs and references. The admin keeps the two in step: changing a sku renames the file and updates links to it (projects → products). Sku rules live in each admin app's `src/lib/skus.ts`. A page's sku can't be changed, since its site page loads it by that id.
 
-**Products Collection** (`src/content/products/`)
+**Products Collection** (`content/products/`)
 
 - Each product is a JSON file named by SKU
 - Schema: sku, createdAt, name, category, description, available (boolean), images (array of S3 URLs)
 - Images are maintained manually and hosted externally
 
-**Markets Collection** (`src/content/markets/`)
+**Markets Collection** (`content/markets/`)
 
 - Each market is a JSON file
 - Schema: sku, name, date, location, address (optional), url (optional)
@@ -106,10 +106,10 @@ Every entry has a `sku` (lowercase letters, numbers and dashes) and its file is 
 
 ## Deployment
 
-The site automatically deploys to GitHub Pages when changes under `apps/r-present-website/` are pushed to `main`:
+The site automatically deploys to GitHub Pages when changes under `apps/r-present-website/` are pushed to `main`, or anything is pushed to `content`:
 
-1. GitHub Actions workflow (`.github/workflows/deploy.yml`) triggers on push
-2. Builds the site with `npm run build` in `apps/r-present-website`
+1. GitHub Actions workflow (`.github/workflows/deploy.yml`) triggers on push to main, or by `workflow_dispatch` from the content branch's workflow
+2. Checks out `content` into `apps/r-present-website/content`, then builds the site with `npm run build`
 3. Deploys to GitHub Pages
 
 **Important**: The site is served at `https://r-present.com` (`site` set in `astro.config.ts`).
@@ -118,14 +118,16 @@ The site automatically deploys to GitHub Pages when changes under `apps/r-presen
 
 ### Adding Products
 
-1. Create a new JSON file in `src/content/products/` named with the SKU
+Normally done in the admin. By hand, on the `content` branch (the worktree):
+
+1. Create a new JSON file in `products/` named with the SKU
 2. Follow the product schema (see existing examples)
 3. Upload product images to S3 and use the URLs in the `images` array
 4. Set `available: true` for products available for purchase
 
 ### Adding Markets
 
-1. Create a new JSON file in `src/content/markets/`
+1. Create a new JSON file in `markets/` on the `content` branch
 2. Use ISO date format for the date field
 3. Include location and optional address/URL
 

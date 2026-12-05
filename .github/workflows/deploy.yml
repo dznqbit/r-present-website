@@ -1,0 +1,22 @@
+# Content edits land on this branch, but the site is built from main's code.
+# Workflows only run from the branch that was pushed, so this one asks main's
+# deploy workflow to run; that workflow checks out this branch's latest content.
+# (GITHUB_TOKEN may trigger workflow_dispatch, unlike most events, and running
+# from main keeps the github-pages environment's main-only rule satisfied.)
+name: Deploy site
+
+on:
+  push:
+    branches: [content]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run main's deploy workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "${{ github.repository }}" --ref main

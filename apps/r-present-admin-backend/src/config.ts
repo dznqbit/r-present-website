@@ -3,7 +3,7 @@ import path from 'node:path'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
-// Path to the r-present-website app whose src/content/ we edit.
+// Path to the r-present-website app we build and read schemas from.
 // Defaults to the sibling app in this monorepo; on the Pi, point it
 // at the dedicated clone.
 const siteDir = path.resolve(
@@ -13,6 +13,9 @@ const siteDir = path.resolve(
 export const config = {
   port: Number(process.env.PORT ?? 8787),
   siteDir,
+  // The content we edit: a git worktree of the repo's `content` branch, which
+  // the site's content.config.ts reads from.
+  contentDir: path.resolve(process.env.CONTENT_DIR ?? path.join(siteDir, 'content')),
   // Where preview builds land. Served at the root of its own port, because the
   // site uses root-relative URLs (/images/…) and can't live under a subpath.
   previewDir: path.resolve(process.env.PREVIEW_DIR ?? path.join(siteDir, '..', '..', '.preview')),
@@ -37,9 +40,9 @@ export const config = {
     maxBytes: 30 * 1024 * 1024,
   },
   publish: {
-    // Publishing pushes a content-only commit on top of <remote>/<branch>.
+    // Publishing pushes a commit on top of <remote>/<branch>, the content branch.
     remote: process.env.PUBLISH_REMOTE ?? 'origin',
-    branch: process.env.PUBLISH_BRANCH ?? 'main',
+    branch: process.env.PUBLISH_BRANCH ?? 'content',
     authorName: process.env.PUBLISH_AUTHOR_NAME ?? 'R. Present Admin',
     authorEmail: process.env.PUBLISH_AUTHOR_EMAIL ?? 'admin@r-present.com',
   },

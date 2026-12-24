@@ -33,9 +33,10 @@ ssh pi-hole /srv/r-present/repo/devops/pi/deploy.sh
 admin, and restarts the backend. It takes a couple of minutes and ends with
 `Deployed <sha>`.
 
-It stops without changing anything if the admin has unpublished changes.
-Publish them, or click **Discard…** in the admin to throw them away, then run it
-again.
+Content isn't part of this. It lives on the repo's `content` branch, checked out
+as a git worktree at `apps/r-present-website/content/`, which is what the admin
+edits and publishes. `deploy.sh` never touches it, so unpublished drafts are
+safe across deploys. On first run it creates the worktree if it's missing.
 
 If the deploy changed either of these files, install it by hand, because
 `deploy.sh` doesn't:

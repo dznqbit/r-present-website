@@ -43,7 +43,7 @@ const PHOTO_URL = new RegExp(
 )
 
 const urls = new Set<string>()
-for (const file of await jsonFiles(path.join(config.siteDir, 'src', 'content'))) {
+for (const file of await jsonFiles(config.contentDir)) {
   for (const m of (await fs.readFile(file, 'utf8')).matchAll(PHOTO_URL)) urls.add(m[0])
 }
 console.log(`${urls.size} photo(s) in content${dryRun ? ' (dry run)' : ''}`)

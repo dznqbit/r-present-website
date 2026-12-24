@@ -32,3 +32,6 @@ pnpm-debug.log*
 
 # admin uploads when S3 is not configured (dev)
 .uploads/
+
+# content branch worktree (see apps/r-present-website/README.md)
+apps/r-present-website/content/

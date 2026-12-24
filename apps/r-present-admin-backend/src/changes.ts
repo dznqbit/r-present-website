@@ -6,11 +6,11 @@ export type Change = {
   change: ChangeKind
 }
 
-const CONTENT_PATH = /^src\/content\/([^/]+)\/([^/]+)\.json$/
+const CONTENT_PATH = /^([^/]+)\/([^/]+)\.json$/
 
 /**
  * Content entries whose saved files differ from what's published (the last
- * fetched GitHub main), i.e. edits that aren't live yet.
+ * fetched content branch), i.e. edits that aren't live yet.
  */
 export async function listChanges(): Promise<Change[]> {
   const changes: Change[] = []

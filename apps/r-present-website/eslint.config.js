@@ -4,7 +4,7 @@ import eslintConfigPrettier from "eslint-config-prettier";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", ".astro/**"],
+    ignores: ["dist/**", ".astro/**", "content/**"],
   },
   ...tseslint.configs.recommended,
   ...eslintPluginAstro.configs.recommended,

@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { logger } from 'hono/logger'
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { listChanges } from './changes.js'
 import { config } from './config.js'
@@ -140,11 +141,19 @@ app.get('/preview', async (c) => c.json(await getPreviewStatus()))
 
 app.post('/preview', async (c) => c.json(await startPreview(), 202))
 
+if (!existsSync(config.contentDir)) {
+  console.error(
+    `No content at ${config.contentDir}. It's a worktree of the content branch; create it with\n` +
+      `  git fetch origin content && git worktree add ${config.contentDir} content`,
+  )
+  process.exit(1)
+}
+
 await loadSchemas()
 await initPublishedRef()
 await initPreview()
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`r-present-admin-backend listening on :${info.port}`)
-  console.log(`editing site at ${config.siteDir}`)
+  console.log(`editing content at ${config.contentDir}`)
 })

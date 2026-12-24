@@ -30,18 +30,19 @@ let finishedAt: Date | null = null
 let builtHash: string | null = null
 let failureLog: string[] | null = null
 
-const contentDir = () => path.join(config.siteDir, 'src', 'content')
+const contentDir = () => config.contentDir
 
 /**
- * Fingerprint of everything in src/content. Used to tell whether the preview
- * still matches what's saved (and, later, to let Publish skip a rebuild).
+ * Fingerprint of the content worktree's entries. Used to tell whether the
+ * preview still matches what's saved (and to let Publish skip a rebuild).
+ * Dotfiles (the worktree's .git file, .github) aren't content, so are skipped.
  */
 export async function contentHash(): Promise<string> {
   const hash = createHash('sha256')
   const walk = async (dir: string): Promise<string[]> => {
     const entries = await fs.readdir(dir, { withFileTypes: true })
     const nested = await Promise.all(
-      entries.map((e) => {
+      entries.filter((e) => !e.name.startsWith('.')).map((e) => {
         const p = path.join(dir, e.name)
         return e.isDirectory() ? walk(p) : Promise.resolve([p])
       }),

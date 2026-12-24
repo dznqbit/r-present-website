@@ -1,4 +1,10 @@
 import { defineCollection, reference, z } from "astro:content";
+import { glob } from "astro/loaders";
+
+// Content lives on the repo's `content` branch, checked out as a git worktree
+// at ./content (see README). main holds only the code.
+const fromContentBranch = (collection: string) =>
+  glob({ pattern: "*.json", base: `./content/${collection}` });
 
 // Every entry's file is named by its sku (the admin keeps the two in step), so
 // the sku is also its id: what URLs and references use.
@@ -7,7 +13,7 @@ const sku = z
   .regex(/^[a-z0-9-]+$/, "lowercase letters, numbers and dashes only");
 
 const products = defineCollection({
-  type: "data",
+  loader: fromContentBranch("products"),
   schema: z.object({
     sku,
     createdAt: z.coerce.date(),
@@ -25,7 +31,7 @@ const products = defineCollection({
 });
 
 const markets = defineCollection({
-  type: "data",
+  loader: fromContentBranch("markets"),
   schema: z.object({
     sku,
     name: z.string(),
@@ -38,7 +44,7 @@ const markets = defineCollection({
 });
 
 const projects = defineCollection({
-  type: "data",
+  loader: fromContentBranch("projects"),
   schema: z.object({
     sku,
     name: z.string(),
@@ -60,7 +66,7 @@ const projects = defineCollection({
 // Fixed site pages (e.g. about.json). The admin edits them but can't add or
 // delete them, since each one backs a hand-built page.
 const pages = defineCollection({
-  type: "data",
+  loader: fromContentBranch("pages"),
   schema: z.object({
     sku,
     name: z.string(),

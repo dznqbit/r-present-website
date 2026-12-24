@@ -7,10 +7,10 @@ import { config } from './config.js'
 
 const run = promisify(execFile)
 
-/** Run git in the site app directory; returns stdout. */
+/** Run git in the content worktree; returns stdout. */
 export async function git(args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
   const { stdout } = await run('git', args, {
-    cwd: config.siteDir,
+    cwd: config.contentDir,
     env: { ...process.env, ...env },
     maxBuffer: 16 * 1024 * 1024,
   })
@@ -18,20 +18,27 @@ export async function git(args: string[], env?: NodeJS.ProcessEnv): Promise<stri
 }
 
 /**
- * The commit we last published or synced with. A private ref, deliberately not
- * refs/remotes/origin/main, because any `git fetch`/`git pull` (including
- * opportunistic updates during our own fetches) moves that one, which would
- * hide conflicts.
+ * The content-branch commit we last published or synced with. A private ref,
+ * deliberately not refs/remotes/origin/content, because any `git fetch`/`git
+ * pull` (including opportunistic updates during our own fetches) moves that
+ * one, which would hide conflicts. (Named -content because the older
+ * refs/r-present-admin/published pointed at main, from before content had its
+ * own branch.)
  */
-export const publishedRef = () => 'refs/r-present-admin/published'
+export const publishedRef = () => 'refs/r-present-admin/published-content'
 
-/** On first run, start "published" at the checkout's view of <remote>/<branch>. */
+/**
+ * On first run, start "published" at the checkout's view of <remote>/<branch>,
+ * or at the worktree's own commit if that branch was never fetched (e.g. a
+ * local content branch in development).
+ */
 export async function initPublishedRef(): Promise<void> {
   try {
     await revParse(publishedRef())
   } catch {
     const tracking = `refs/remotes/${config.publish.remote}/${config.publish.branch}`
-    await git(['update-ref', publishedRef(), await revParse(tracking)])
+    const start = await revParse(tracking).catch(() => revParse('HEAD'))
+    await git(['update-ref', publishedRef(), start])
   }
 }
 
@@ -53,10 +60,11 @@ export async function commitBlob(rev: string, relPath: string): Promise<string |
   }
 }
 
-export const CONTENT_PATHSPEC = 'src/content'
+/** Entry files, <collection>/<id>.json, leaving the branch's README and .github alone. */
+export const CONTENT_PATHSPEC = ':(glob)*/*.json'
 
 export type ChangeKind = 'modified' | 'added' | 'deleted'
-/** Paths are relative to the site app dir, e.g. src/content/products/foo.json */
+/** Paths are relative to the content worktree, e.g. products/foo.json */
 export type PathChange = { path: string; change: ChangeKind }
 
 const kindFor = (status: string): ChangeKind =>

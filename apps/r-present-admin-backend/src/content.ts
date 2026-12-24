@@ -19,7 +19,7 @@ export type JsonSchema = Record<string, unknown>
 export type Entry = { id: string; data: Record<string, unknown>; renamedFrom?: string }
 export type FieldError = { field: string; message: string }
 
-const contentDir = () => path.join(config.siteDir, 'src', 'content')
+const contentDir = () => config.contentDir
 const schemaDir = () => path.join(config.siteDir, '.astro', 'collections')
 
 

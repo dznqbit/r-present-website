@@ -3,9 +3,9 @@ import { getEntry } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { renderMarkdown } from "../lib/markdown";
 
-// Text lives in src/content/pages/about.json so the admin can edit it.
+// Text lives in pages/about.json on the content branch so the admin can edit it.
 const about = await getEntry("pages", "about");
-if (!about) throw new Error("Missing src/content/pages/about.json");
+if (!about) throw new Error("Missing content/pages/about.json");
 ---
 
 <BaseLayout
